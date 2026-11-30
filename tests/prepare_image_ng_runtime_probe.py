@@ -5,7 +5,7 @@ source, dest = map(pathlib.Path, sys.argv[1:3])
 # Linked from image_ng_aot_seqlock_probe.S at 0xaa7000, with table=0xac0000,
 # probe=0xaa7100, continuation=0x737870. No Dart calls or heap writes.
 WRAPPER = bytes.fromhex(
-    "000420371f2003d5d17f0c10303240911022009109fe5f882905001109fe0a88aaffff352efedf88ae0200348e020037220640b921220091a00b40f923008052040080522f000094a0010035bf3903d529fedf883f010e6b21010054303240911032009109fe5f882905001109fe0a88aaffff35c0c2009102000014c0820091ef031daafb41f217")
+    "000420371f2003d5d17f0c10303240911022009109fe5f882905001109fe0a88aaffff352efedf88ae0200348e020037220640b921220091a00b40f923008052240080522f000094a0010035bf3903d529fedf883f010e6b21010054303240911032009109fe5f882905001109fe0a88aaffff35c0c2009102000014c0820091ef031daafb41f217")
 text = (pathlib.Path(__file__).parent / "verify_image_ng_aot_probe.py").read_text(encoding="utf-8")
 probe = bytes.fromhex(re.search(r'PROBE = bytes.fromhex\(\s*"([a-f0-9]+)"', text).group(1))
 with zipfile.ZipFile(source) as z, zipfile.ZipFile(dest, "w") as out:

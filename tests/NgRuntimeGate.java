@@ -6,6 +6,11 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.io.FileInputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.LinkedHashSet;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /** Isolated clone only. Does not send posts or modify persistent NG rules. */
 public final class NgRuntimeGate extends Instrumentation {
@@ -13,6 +18,29 @@ public final class NgRuntimeGate extends Instrumentation {
     private static native long counters();
     private Bundle arguments;
     @Override public void onCreate(Bundle b){super.onCreate(b);arguments=b;start();}
+    private byte[] actualImgRows() throws Exception {
+        File ledger=new File(getTargetContext().getFilesDir(),"MyJsonCacheManager.json");
+        if(!ledger.isFile()||ledger.length()>8*1024*1024)return new byte[0];
+        ByteArrayOutputStream raw=new ByteArrayOutputStream();
+        try(FileInputStream in=new FileInputStream(ledger)){
+            byte[] b=new byte[8192];int n;
+            while((n=in.read(b))!=-1){if(raw.size()+n>8*1024*1024)throw new IllegalStateException("ledger bound");raw.write(b,0,n);}
+        }
+        JSONArray entries=new JSONArray(new String(raw.toByteArray(),StandardCharsets.UTF_8));
+        LinkedHashSet<String> ids=new LinkedHashSet<>();
+        for(int i=0;i<Math.min(entries.length(),50000)&&ids.size()<64;i++){
+            JSONObject e=entries.optJSONObject(i);if(e==null)continue;
+            String url=e.optString("url","");
+            String prefix=url.startsWith("https://")?"https://img.2chan.net/b/thumb/":"http://img.2chan.net/b/thumb/";
+            if(!url.startsWith(prefix)||!url.endsWith("s.jpg"))continue;
+            String number=url.substring(prefix.length(),url.length()-5);
+            if(number.matches("[0-9]{10,20}"))ids.add(number);
+        }
+        byte[] rows=new byte[ids.size()*24];int off=0;
+        for(String id:ids){rows[off]=1;rows[off+1]=1;rows[off+2]=(byte)id.length();
+            System.arraycopy(id.getBytes(StandardCharsets.US_ASCII),0,rows,off+3,id.length());off+=24;}
+        return rows;
+    }
     @Override public void onStart(){
         Bundle result=new Bundle();
         boolean loaded=false;
@@ -32,16 +60,14 @@ public final class NgRuntimeGate extends Instrumentation {
             if(first<=0||(first&1)!=0)throw new IllegalStateException("initial publication failed: "+first);
             if(publish(new byte[1])!=-2||publish(new byte[24])!=-4)
                 throw new IllegalStateException("invalid row was not rejected");
-            String number=arguments.getString("number","0000000000");
-            int board=Integer.parseInt(arguments.getString("board","1"));
-            if(board<1||board>6||!number.matches("[0-9]{10,20}"))throw new IllegalArgumentException("invalid fixture");
-            byte[] row=new byte[24];
-            row[0]=(byte)board;row[2]=(byte)number.length();
-            System.arraycopy(number.getBytes(StandardCharsets.US_ASCII),0,row,3,number.length());
-            int second=publish(row);
+            byte[] rows=actualImgRows();
+            if(rows.length==0)throw new IllegalStateException("no img/THUMB cache fixture");
+            int second=publish(rows);
+            result.putInt("fixture_rows",rows.length/24);
             if(second!=first+2)throw new IllegalStateException("row publication failed: "+second);
             Bundle stage=new Bundle();
             stage.putInt("published_sequence",second);
+            stage.putInt("fixture_rows",rows.length/24);
             sendStatus(1,stage);
             int wait=Integer.parseInt(arguments.getString("wait_ms","5000"));
             SystemClock.sleep(Math.max(0,Math.min(wait,60000)));

@@ -1,6 +1,6 @@
 .text
 .global wrapper
-// Test-only wrapper. CAT variant only. The decision table has a sequence,
+// Test-only wrapper. THUMB variant only (actual img catalog gate). The decision table has a sequence,
 // count and 2048 fixed 24-byte rows. Test counters are after the table.
 // probe clobbers x0-x13 only; no GC calls or heap mutation.
 wrapper:
@@ -21,7 +21,7 @@ visit:
  add x1,x17,#8
  ldr x0,[x29,#0x10]
  mov w3,#1
- mov w4,#0
+ mov w4,#1
  bl probe
  cbnz w0,visible
  dmb ishld

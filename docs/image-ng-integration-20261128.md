@@ -102,3 +102,12 @@ f1db186caac8f0d88b1ae55e6792f0adaa45abc82b772161057e71479e5d173a.
 - Android screen timeout restored to 30000 ms.
 
 The gate opens the management dialog directly after refresh; its supplemental management button is not yet independently exercised. The rule is removed and the decision table cleared, but visual disappearance/restoration of the same card is not established. Automatic rebuild is not working; the predicate still has the THUMB-only test assumption. Production lifecycle, native transport packaging, variant selection and all six live board paths remain unfinished. Do not publish this instrumentation or represent it as a working Morphe beta.
+## 2026-11-30 23:46 JST — automatic refresh investigation
+
+At 23:38 main and origin were both 153128d; the latest pre-release was v0.4.5-beta.1. The stock DEX has G5.A (FlutterView), field p holding io.flutter.view.h, with getAccessibilityNodeProvider() returning null when accessibility is disabled. The bridge's field g is its semantics-node map and performAction(id,16,null) dispatches Flutter TAP through Q5.a. Q5.a.e/d enable/disable engine semantics, and g sets its delegate. A clone-only probe attempts one unique enabled visible exact refresh action, without a global accessibility service or fixed coordinates. A scoped engine-semantics lease was attempted and restored when the system accessibility manager was disabled.
+
+Two actual img/THUMB UI runs (registration, deletion, no manual refresh tap) completed REAL_UI_RULE_ROUNDTRIP_PASS, instrumentation code 0, with 65 decoded features and one registered row each:
+- installed APK SHA-256 57327148b363e0bbc956534abd7c5c7a4702b7c47db042a5a661512e01c46bf3: automatic visits 621, matches 1, automatic_refresh_accepted=false.
+- installed APK SHA-256 d247d6ce0cd29ef11b514bd994eb2240a60834fe6b27e2e4be68a081b07b7df2: automatic visits 606, matches 1, automatic_refresh_accepted=false. No recorded semantics restoration error.
+
+The existing dialog-close path can cause predicate evaluation without a manual refresh, but the explicit refresh action was not accepted; automatic deterministic visual hide/restore is NOT established. The probe is test-only and guarded to the isolated clone. No upstream post, del, login or owner-app mutation. Both device sessions restored the screen timeout to 30000 ms. Additional rejection-count diagnostics are now included, not yet executed. Remaining production wiring, other five live boards and beta publication are not complete.

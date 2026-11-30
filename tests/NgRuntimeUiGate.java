@@ -61,12 +61,32 @@ public final class NgRuntimeUiGate {
             result.putInt("registered_rows",rowCount[0]);
             stage(i,"RULE_REGISTERED");
             i.runOnMainSync(a::onBackPressed);
-            SystemClock.sleep(1600);
+            SystemClock.sleep(600);
+            boolean[] accepted={false};
+            NgCatalogRefreshProbe.Lease[] lease={null};
+            try{
+                i.runOnMainSync(()->{
+                    try{lease[0]=NgCatalogRefreshProbe.begin(a);}
+                    catch(Exception e){result.putString("automatic_refresh_error",e.getClass().getSimpleName()+": "+e.getMessage());}
+                });
+                SystemClock.sleep(1000);
+                if(lease[0]!=null)i.runOnMainSync(()->{
+                    try{accepted[0]=NgCatalogRefreshProbe.refresh(a,result);}
+                    catch(Exception e){result.putString("automatic_refresh_error",e.getClass().getSimpleName()+": "+e.getMessage());}
+                });
+                result.putBoolean("automatic_refresh_accepted",accepted[0]);
+                SystemClock.sleep(3500);
+            }finally{
+                if(lease[0]!=null)i.runOnMainSync(()->{
+                    try{lease[0].close();}
+                    catch(Exception e){result.putString("semantics_restore_error",e.getClass().getSimpleName());}
+                });
+            }
             long after=counters.getAsLong();
             result.putLong("automatic_predicate_visits",(after>>>32)-(before>>>32));
             result.putLong("automatic_predicate_matches",(after&0xffffffffL)-(before&0xffffffffL));
             stage(i,"WAITING_FOR_MANUAL_REFRESH");
-            SystemClock.sleep(8000);
+            SystemClock.sleep(3000);
             long refreshed=counters.getAsLong();
             result.putLong("refresh_predicate_visits",(refreshed>>>32)-(after>>>32));
             result.putLong("refresh_predicate_matches",(refreshed&0xffffffffL)-(after&0xffffffffL));

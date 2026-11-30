@@ -1,6 +1,7 @@
 /* Test-only publisher for the isolated clone's hash-guarded ELF.
- * Build with an Android arm64 NDK clang, -shared -fPIC -mno-outline-atomics.
- * The only external native dependency is Android libc's dl_iterate_phdr.
+ * Build with Android arm64 clang, -shared -fPIC -mno-outline-atomics -ldl.
+ * Android's linker exports dl_iterate_phdr through libdl.so; the test
+ * library must declare DT_NEEDED libdl.so (not just libc.so).
  */
 #include <jni.h>
 #include <stdint.h>

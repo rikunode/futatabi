@@ -14,6 +14,11 @@ extern int dl_iterate_phdr(int (*callback)(Info *,size_t,void *),void *);
 #define ROWS (2048u*24u)
 #define SITE 0x73786cu
 #define CAVE 0xaa7000u
+#ifdef NG_CAPTURE
+#define RX_SIZE 0x687800u
+#else
+#define RX_SIZE 0x687400u
+#endif
 static int suffix(const char *s) {
     const char target[]="libapp.so"; size_t n=0; if(!s)return 0;
     while(s[n])n++; if(n<sizeof(target)-1)return 0;
@@ -29,13 +34,20 @@ static int locate(Info *i,size_t size,void *opaque) {
     for(unsigned p=0;p<i->phnum;p++) {
         const Phdr *h=i->phdr+p;
         if(h->type!=1)continue;
-        if(h->flags==5&&h->vaddr==0x420000&&h->filesz==0x687400&&h->memsz==h->filesz)rx++;
+        if(h->flags==5&&h->vaddr==0x420000&&h->filesz==RX_SIZE&&h->memsz==h->filesz)rx++;
         if(h->flags==6&&h->vaddr==0xab0000&&h->filesz==0x80&&h->memsz==0x20000)rw++;
     }
     if(rx!=1||rw!=1)return 0;
     uint32_t branch=0x14000000u|(((CAVE-SITE)/4u)&0x3ffffffu);
     if(*(const uint32_t *)(i->addr+SITE)!=branch)return 0;
     if(*(const uint32_t *)(i->addr+CAVE)!=0x37200400u)return 0;
+#ifdef NG_CAPTURE
+    const uint32_t sites[]={0x873880u,0x873958u,0x873af4u};
+    const uint32_t targets[]={0xaa7400u,0xaa7420u,0xaa7440u};
+    for(unsigned j=0;j<3;j++)if(*(const uint32_t *)(i->addr+sites[j])!=
+        (0x14000000u|(((targets[j]-sites[j])/4u)&0x3ffffffu)))return 0;
+    if(*(const uint32_t *)(i->addr+0xaa7400u)!=0xaa0003f1u)return 0;
+#endif
     *(uintptr_t *)opaque=i->addr+TABLE;
     return 1;
 }

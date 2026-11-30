@@ -16,6 +16,7 @@ import org.json.JSONObject;
 public final class NgRuntimeGate extends Instrumentation {
     private static native int publish(byte[] rows);
     private static native long counters();
+    private static native byte[] selected();
     private Bundle arguments;
     @Override public void onCreate(Bundle b){super.onCreate(b);arguments=b;start();}
     private byte[] actualImgRows() throws Exception {
@@ -60,6 +61,37 @@ public final class NgRuntimeGate extends Instrumentation {
             if(first<=0||(first&1)!=0)throw new IllegalStateException("initial publication failed: "+first);
             if(publish(new byte[1])!=-2||publish(new byte[24])!=-4)
                 throw new IllegalStateException("invalid row was not rejected");
+            if ("selection".equals(arguments.getString("feature_mode"))) {
+                Bundle ready=new Bundle();ready.putString("stage","WAITING_FOR_REAL_LONG_PRESS");
+                sendStatus(1,ready);
+                byte[] event=null;
+                for(int i=0;i<160;i++){
+                    event=selected();
+                    if(event!=null)break;
+                    SystemClock.sleep(250);
+                }
+                if(event==null)throw new IllegalStateException("no exact rendered selection event");
+                int board=event[4]&255, variant=event[5]&255, n=event[6]&255;
+                String[] bases={"https://img.2chan.net/b/","https://may.2chan.net/b/","https://jun.2chan.net/jun/",
+                    "http://127.0.0.1:18765/aimoge/","http://127.0.0.1:18765/animanch/","http://127.0.0.1:18765/mebuki/"};
+                if(board<1||board>6||variant>1||n<10||n>20)throw new IllegalStateException("invalid selection");
+                dev.rikunode.futatabi.imageng.ImageNgCatalogIndex.Key key=dev.rikunode.futatabi.imageng.ImageNgCatalogIndex.key(
+                    bases[board-1],new String(event,7,n,StandardCharsets.US_ASCII),
+                    dev.rikunode.futatabi.imageng.ImageNgCatalogIndex.Variant.values()[variant]);
+                if(key==null)throw new IllegalStateException("invalid selected key");
+                dev.rikunode.futatabi.imageng.ImageNgFeatures f=null;
+                for(int i=0;i<12&&f==null;i++){
+                    f=dev.rikunode.futatabi.imageng.ImageNgCacheLookup.extract(getTargetContext(),key);
+                    if(f==null)SystemClock.sleep(500);
+                }
+                result.putString("selected_board",key.board);
+                result.putString("selected_variant",key.variant.name());
+                result.putBoolean("selected_features_present",f!=null);
+                if(f==null)throw new IllegalStateException("selected image unavailable in exact cache");
+                result.putString("gate","REAL_LONG_PRESS_FEATURE_CAPTURE_PASS");
+                finish(0,result);
+                return;
+            }
             byte[] rows=actualImgRows();
             if(rows.length==0)throw new IllegalStateException("no img/THUMB cache fixture");
             if ("exact".equals(arguments.getString("feature_mode"))) {

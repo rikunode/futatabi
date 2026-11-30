@@ -53,7 +53,7 @@ public final class NgRuntimeGate extends Instrumentation {
             Intent launch=getTargetContext().getPackageManager().getLaunchIntentForPackage(getTargetContext().getPackageName());
             if(launch==null)throw new IllegalStateException("no clone launcher");
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivitySync(launch);
+            android.app.Activity activity=startActivitySync(launch);
             long initial=-1;
             for(int i=0;i<30;i++){initial=counters();if(initial!=-1)break;SystemClock.sleep(500);}
             if(initial==-1)throw new IllegalStateException("guarded loaded libapp not found");
@@ -61,7 +61,7 @@ public final class NgRuntimeGate extends Instrumentation {
             if(first<=0||(first&1)!=0)throw new IllegalStateException("initial publication failed: "+first);
             if(publish(new byte[1])!=-2||publish(new byte[24])!=-4)
                 throw new IllegalStateException("invalid row was not rejected");
-            if ("selection".equals(arguments.getString("feature_mode"))) {
+            if ("selection".equals(arguments.getString("feature_mode"))||"menu".equals(arguments.getString("feature_mode"))) {
                 Bundle ready=new Bundle();ready.putString("stage","WAITING_FOR_REAL_LONG_PRESS");
                 sendStatus(1,ready);
                 byte[] event=null;
@@ -88,7 +88,10 @@ public final class NgRuntimeGate extends Instrumentation {
                 result.putString("selected_variant",key.variant.name());
                 result.putBoolean("selected_features_present",f!=null);
                 if(f==null)throw new IllegalStateException("selected image unavailable in exact cache");
-                result.putString("gate","REAL_LONG_PRESS_FEATURE_CAPTURE_PASS");
+                if("menu".equals(arguments.getString("feature_mode"))) {
+                    dev.rikunode.futatabi.imageng.NgRuntimeUiGate.run(this,activity,key,f,actualImgRows(),
+                        rows->{int seq=publish(rows);return seq>0&&(seq&1)==0;},NgRuntimeGate::counters,result);
+                }else result.putString("gate","REAL_LONG_PRESS_FEATURE_CAPTURE_PASS");
                 finish(0,result);
                 return;
             }

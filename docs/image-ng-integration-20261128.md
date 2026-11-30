@@ -84,3 +84,21 @@ Unlocked physical OPPO, isolated runtime clone only. An initial invocation did n
 ## 2026-11-30 23:10 JST: real feature decision and long-press identity capture
 
 Commit 0f7e53f adds ImageNgRuntimeSession and an isolated exact-rule gate. The actual Android app cache yielded 64 decoded thumbnail features, one exact-rule decision row, publish sequence 4, clear sequence 6 and INSTRUMENTATION_CODE 0. That run was locked/headless and does not prove visible filtering. The selection hooks (2c16e23) passed 114 Unicorn branch cases, six boards, both actual CAT/THUMB branches, narrow/wide strings and stale-menu invalidation. The separate JNI selection reader checks the deployed branch/segment layout and resolves the latest matching image observation strictly before the menu event. The bounded ring and selected identity are memory-only. The physical clone and instrumentation APKs were automatically installed and hash-matched; capture ELF SHA-256 99c261f2cb9b223109baf6e06a4187205762e0e7b0cb6d3fc4192dde3c6b7304. The initial image-node gestures did not open ThumbDialog; the corrected gesture long-pressed the catalog card text area. The real gate returned selected_board=img, selected_variant=THUMB, selected_features_present=true, gate=REAL_LONG_PRESS_FEATURE_CAPTURE_PASS, INSTRUMENTATION_CODE=0. No actual identity or image was emitted or persisted. No real login, post or del. Timeout restored to 30000 ms. The test gate does not yet add a native registration item to the stock menu or prove redraw/restore. The current AOT decision wrapper is still THUMB-only; live board coverage is still img only. The runtime session currently performs bounded individual cache lookups; production wiring must avoid stale publication and unnecessary repeated ledger reads.
+
+## 2026-11-30 23:22 JST — live registration and deletion gate
+
+The isolated img/THUMB clone passed a real catalog-card long press, a supplemental native menu, exact-match registration, actual cache decoding and JNI decision publication, manual catalog refresh, and deletion through the management dialog. No upstream post, deletion, login, or owner-app modification occurred. The initial non-focusable popup was not discoverable in the UI hierarchy; the focusable popup revision passed. Instrumentation APK SHA-256 matched the installed APK:
+f1db186caac8f0d88b1ae55e6792f0adaa45abc82b772161057e71479e5d173a.
+
+- decoded: 65
+- registered_rows: 1
+- automatic_predicate_visits: 0
+- automatic_predicate_matches: 0
+- refresh_predicate_visits: 1884
+- refresh_predicate_matches: 3
+- ui_registration_and_deletion: true
+- gate: REAL_UI_RULE_ROUNDTRIP_PASS
+- instrumentation code: 0
+- Android screen timeout restored to 30000 ms.
+
+The gate opens the management dialog directly after refresh; its supplemental management button is not yet independently exercised. The rule is removed and the decision table cleared, but visual disappearance/restoration of the same card is not established. Automatic rebuild is not working; the predicate still has the THUMB-only test assumption. Production lifecycle, native transport packaging, variant selection and all six live board paths remain unfinished. Do not publish this instrumentation or represent it as a working Morphe beta.

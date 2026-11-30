@@ -62,6 +62,12 @@ public final class NgRuntimeGate extends Instrumentation {
                 throw new IllegalStateException("invalid row was not rejected");
             byte[] rows=actualImgRows();
             if(rows.length==0)throw new IllegalStateException("no img/THUMB cache fixture");
+            if ("exact".equals(arguments.getString("feature_mode"))) {
+                dev.rikunode.futatabi.imageng.NgRuntimeFeatureRows.Result features =
+                    dev.rikunode.futatabi.imageng.NgRuntimeFeatureRows.build(getTargetContext(),rows);
+                result.putInt("actual_features_decoded",features.decoded);
+                rows=features.rows;
+            }
             int second=publish(rows);
             result.putInt("fixture_rows",rows.length/24);
             if(second!=first+2)throw new IllegalStateException("row publication failed: "+second);

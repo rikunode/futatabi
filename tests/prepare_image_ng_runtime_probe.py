@@ -10,7 +10,7 @@ text = (pathlib.Path(__file__).parent / "verify_image_ng_aot_probe.py").read_tex
 probe = bytes.fromhex(re.search(r'PROBE = bytes.fromhex\(\s*"([a-f0-9]+)"', text).group(1))
 with zipfile.ZipFile(source) as z, zipfile.ZipFile(dest, "w") as out:
     for entry in z.infolist():
-        if entry.filename.startswith("META-INF/"):
+        if re.fullmatch(r"META-INF/(?:MANIFEST\.MF|[^/]+\.(?:SF|RSA|DSA|EC)|SIG-[^/]+)", entry.filename, re.IGNORECASE):
             continue
         data = z.read(entry)
         if entry.filename == "lib/arm64-v8a/libapp.so":

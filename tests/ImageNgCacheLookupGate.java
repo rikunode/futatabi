@@ -71,6 +71,21 @@ public final class ImageNgCacheLookupGate {
                 ledger(ledger,row(url+"?x=1",NAME));
                 check(ImageNgCacheLookup.extract(ledger,cache,key)==null,"unverified URL suffix");
             }
+            java.util.List<ImageNgCatalogIndex.Key> keys=new java.util.ArrayList<>();
+            java.util.List<JSONObject> all=new java.util.ArrayList<>();
+            for(String base:BASES)for(ImageNgCatalogIndex.Variant variant:ImageNgCatalogIndex.Variant.values()){
+                keys.add(ImageNgCatalogIndex.key(base,ID,variant));
+                all.add(row(base+(variant==ImageNgCatalogIndex.Variant.CAT?"cat/":"thumb/")+ID+"s.jpg",NAME));
+            }
+            ledger(ledger,all.toArray(new JSONObject[0]));
+            java.util.Map<ImageNgCatalogIndex.Key,ImageNgFeatures> batch=ImageNgCacheLookup.extractBatch(ledger,cache,keys);
+            check(batch.size()==12,"batch all boards and variants");
+            for(ImageNgCatalogIndex.Key key:keys)check(batch.get(key)!=null&&batch.get(key).sha256.equals(batch.get(keys.get(0)).sha256),"batch exact identity");
+            all.add(all.get(0));
+            ledger(ledger,all.toArray(new JSONObject[0]));
+            batch=ImageNgCacheLookup.extractBatch(ledger,cache,keys);
+            check(batch.size()==11&&!batch.containsKey(keys.get(0)),"batch duplicate isolated");
+            check(ImageNgCacheLookup.extractBatch(ledger,cache,java.util.Collections.singletonList(keys.get(0))).isEmpty(),"single ambiguous batch");
             System.out.println("PASS "+checks+" assertions; Android JPEG decoding, six board identities, two variants, fail-open cache lookup");
         } finally {
             image.delete(); ledger.delete(); cache.delete(); root.delete();

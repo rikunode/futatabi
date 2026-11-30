@@ -33,13 +33,14 @@ public final class ImageNgRuntimeSession {
             if (keys.size() == 2048) break;
         }
         int decoded = 0;
+        java.util.Map<ImageNgCatalogIndex.Key,ImageNgFeatures> features=ImageNgCacheLookup.extractBatch(context,keys);
         for (ImageNgCatalogIndex.Key key : keys) {
             Long epoch = epochs.get(key.board);
             if (epoch == null) {
                 epoch = next.begin(key.board);
                 epochs.put(key.board, epoch);
             }
-            ImageNgFeatures feature = ImageNgCacheLookup.extract(context, key);
+            ImageNgFeatures feature = features.get(key);
             if (feature != null && next.observe(epoch, key, feature)) decoded++;
         }
         index = next;

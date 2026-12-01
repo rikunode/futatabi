@@ -40,10 +40,10 @@ internal object ImageNgAot {
     private fun capture()=resource("capture.bin","7a54ad04616eafd859445e75550e31af9ab20e74cfba3273d16cea4f4111c4b7")
     // Existing immutable Flutter spacers reserve actual list space for native
     // image-NG rows. No new Dart calls, allocations or stock action changes.
-    private fun menuSlots()=hex("503042b850b002b850f041b8507002b870a74091104e44f950f001b8503002b8614372f98933f717")
-    private fun settingsSlot()=hex("a1035cf830b043b830f003b8307043b830b003b8303043b8307003b830f042b8303003b830b042b830f002b8307042b830b002b870a74091104e44f9307002b8614372f9f10cf917")
-    private val lengths=mapOf(0x873e94 to 0xd2800202.toInt(),0x873eec to 0xd2800200.toInt(),
-        0x8ea1c4 to 0xd2800342.toInt(),0x8ea7cc to 0xd2800340.toInt())
+    private fun menuSlots()=hex("503042b8503003b850f041b850f002b870a74091104e44f950f001b8503002b8507002b850b002b8614372f98733f717")
+    private fun settingsSlot()=hex("a1035cf830b043b8303004b8307043b830f003b8303043b830b003b830f042b8307003b830b042b8303003b8307042b830f002b870a74091104e44f9307002b830b002b8614372f9f00cf917")
+    private val lengths=mapOf(0x873e94 to 0xd2800282.toInt(),0x873eec to 0xd2800280.toInt(),
+        0x8ea1c4 to 0xd2800382.toInt(),0x8ea7cc to 0xd2800380.toInt())
     private val hooks=mapOf(0x73786c to 0xaa7000,0x873880 to 0xaa7400,0x873958 to 0xaa7420,
         0x873af4 to 0xaa7440,0x873ed4 to 0xaa7090,0x8ea7b4 to 0xaa73b0)
     private fun branch(site: Int,target: Int)=0x14000000 or (((target-site)/4) and 0x3ffffff)

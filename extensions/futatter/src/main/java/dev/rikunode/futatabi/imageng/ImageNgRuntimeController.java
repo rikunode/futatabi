@@ -11,7 +11,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.widget.PopupWindow;
 import android.widget.Toast;
 import java.io.File;
 import java.util.*;
@@ -26,8 +25,9 @@ final class ImageNgRuntimeController implements Application.ActivityLifecycleCal
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private Activity activity;
-    private PopupWindow popup;
-    private long lastMenu,generation,nextScan,lastLedger=-1,lastSize=-1,lastObservation,ignoreThrough;
+    private ImageNgInlineRows inlineRows;
+    private int ruleCount=-1;
+    private long generation,nextScan,lastLedger=-1,lastSize=-1,lastObservation,ignoreThrough;
     private int lastNetworkMode=-1;
     private int variant=2;
     private String board;
@@ -67,7 +67,26 @@ final class ImageNgRuntimeController implements Application.ActivityLifecycleCal
         ImageNgNative.publish(2,EMPTY);
         index=new ImageNgCatalogIndex();
     }
-    private void dismissPopup(){if(popup!=null){popup.dismiss();popup=null;}}
+    private void refreshCount(){
+        io.execute(()->{
+            int count=-1;
+            try{count=ImageNgStore.open(app).list().size();}catch(Exception ignored){}
+            final int value=count;
+            main.post(()->ruleCount=value);
+        });
+    }
+    private void registerCurrent(){
+        if(!active())return;
+        ImageNgNative.Observation selection=ImageNgNative.selection();
+        if(selection==null){
+            Toast.makeText(activity,"画像を識別できませんでした。カタログを更新して再試行してください。",Toast.LENGTH_LONG).show();
+            return;
+        }
+        register(activity,selection);
+    }
+    private void manageCurrent(){
+        if(active())ImageNgDialogs.showManagement(activity,this::rulesChanged);
+    }
     private final Runnable tick=new Runnable(){
         @Override public void run(){
             if(!active())return;
@@ -83,16 +102,7 @@ final class ImageNgRuntimeController implements Application.ActivityLifecycleCal
             if(lastNetworkMode!=-1){generation++;variant=2;ignoreThrough=lastObservation;keys.clear();board=null;clear();dirty=true;}
             lastNetworkMode=networkMode;
         }
-        ImageNgNative.Observation sel=ImageNgNative.selection();
-        if(sel!=null&&sel.sequence>lastMenu){
-            lastMenu=sel.sequence;
-            android.util.Log.i("FutatabiImageNg","Selection variant="+sel.key.variant+" expected="+variant+" focus="+activity.hasWindowFocus());
-            if(activity.hasWindowFocus()){
-                dismissPopup();
-                Activity a=activity;
-                popup=ImageNgMenuOverlay.show(a,()->register(a,sel),()->ImageNgDialogs.showManagement(a,this::rulesChanged));
-            }
-        }
+        if(inlineRows!=null)inlineRows.update(ruleCount);
         long now=SystemClock.uptimeMillis();
         if(now<nextScan)return;
         nextScan=now+2000;
@@ -166,6 +176,7 @@ final class ImageNgRuntimeController implements Application.ActivityLifecycleCal
         });
     }
     private void rulesChanged(){
+        refreshCount();
         generation++;clear();dirty=true;
         if(active()){
             recompute();
@@ -177,12 +188,14 @@ final class ImageNgRuntimeController implements Application.ActivityLifecycleCal
         if(!mainActivity(a))return;
         android.util.Log.i("FutatabiImageNg","Main activity resumed");
         activity=a;generation++;variant=2;board=null;keys.clear();dirty=true;nextScan=0;lastNetworkMode=-1;ignoreThrough=lastObservation;
-        ImageNgNative.Observation prior=ImageNgNative.selection();lastMenu=prior==null?0:prior.sequence;
+        if(inlineRows!=null)inlineRows.close();
+        inlineRows=new ImageNgInlineRows(a,this::registerCurrent,this::manageCurrent);
+        refreshCount();
         main.removeCallbacks(tick);main.post(tick);
     }
     @Override public void onActivityPaused(Activity a){
         if(a!=activity)return;
-        main.removeCallbacks(tick);generation++;dismissPopup();activity=null;board=null;keys.clear();clear();
+        main.removeCallbacks(tick);generation++;if(inlineRows!=null){inlineRows.close();inlineRows=null;}activity=null;board=null;keys.clear();clear();
     }
     @Override public void onActivityCreated(Activity a,Bundle b){}
     @Override public void onActivityStarted(Activity a){}

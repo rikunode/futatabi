@@ -4,6 +4,12 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.Drawable;
 import android.graphics.Rect;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -120,12 +126,61 @@ final class ImageNgInlineRows {
         }catch(RuntimeException ignored){}
         return (activity.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
     }
-    private TextView row(String label,Runnable click){
+    // Material-style 24dp monochrome glyphs. Draw in the row's text color,
+    // without adding a separate focus target or altering the click handler.
+    private static final class MenuIcon extends Drawable {
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path=new Path();
+        private final boolean manage;
+        MenuIcon(boolean manage,int color){this.manage=manage;paint.setColor(color);}
+        @Override public void draw(Canvas c){
+            int save=c.save();
+            c.translate(getBounds().left,getBounds().top);
+            c.scale(getBounds().width()/24f,getBounds().height()/24f);
+            path.reset();
+            paint.setStyle(Paint.Style.FILL);
+            // Image frame with mountains; registration has a plus, management
+            // uses a second stacked frame. Negative space matches Material icons.
+            if(manage){
+                path.moveTo(2,6);path.lineTo(4,6);path.lineTo(4,20);
+                path.lineTo(18,20);path.lineTo(18,22);path.lineTo(2,22);path.close();
+                c.drawPath(path,paint);
+            }
+            path.reset();path.setFillType(Path.FillType.EVEN_ODD);
+            if(manage){
+                path.addRoundRect(6,2,22,18,2,2,Path.Direction.CW);
+                path.moveTo(8,15);path.lineTo(12,10);path.lineTo(15,13);
+                path.lineTo(17,11);path.lineTo(20,15);path.close();
+                path.addCircle(17,6,1.5f,Path.Direction.CW);
+            }else{
+                path.addRoundRect(2,3,17,16,2,2,Path.Direction.CW);
+                path.moveTo(4,14);path.lineTo(8,9);path.lineTo(11,12);
+                path.lineTo(13,10);path.lineTo(15,14);path.close();
+                path.addCircle(13,7,1.5f,Path.Direction.CW);
+            }
+            c.drawPath(path,paint);
+            if(!manage){
+                c.drawRect(18,14,20,22,paint);
+                c.drawRect(15,17,23,19,paint);
+            }
+            c.restoreToCount(save);
+        }
+        @Override public void setAlpha(int alpha){paint.setAlpha(alpha);invalidateSelf();}
+        @Override public void setColorFilter(ColorFilter filter){paint.setColorFilter(filter);invalidateSelf();}
+        @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+    }
+    private TextView row(String label,Runnable click,int icon){
         TextView v=new TextView(activity);
         v.setText(label);v.setTextSize(TypedValue.COMPLEX_UNIT_SP,16);
         v.setTextColor(dark()?0xffeeeeee:0xff202124);
         v.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
         v.setPadding(dp(16),0,dp(16),0);
+        if(icon!=0){
+            Drawable d=new MenuIcon(icon==2,v.getCurrentTextColor());
+            d.setBounds(0,0,dp(24),dp(24));
+            v.setCompoundDrawablesRelative(d,null,null,null);
+            v.setCompoundDrawablePadding(dp(16));
+        }
         v.setClickable(true);v.setFocusable(true);
         TypedValue value=new TypedValue();
         if(activity.getTheme().resolveAttribute(android.R.attr.selectableItemBackground,value,true))
@@ -139,11 +194,11 @@ final class ImageNgInlineRows {
         LinearLayout column=new LinearLayout(activity);column.setOrientation(LinearLayout.VERTICAL);
         column.setBackgroundColor(Color.TRANSPARENT);
         if(type==1){
-            column.addView(row("画像NG登録",register),new LinearLayout.LayoutParams(-1,0,1));
-            column.addView(row("画像NG管理",manage),new LinearLayout.LayoutParams(-1,0,1));
+            column.addView(row("画像NG登録",register,1),new LinearLayout.LayoutParams(-1,0,1));
+            column.addView(row("画像NG管理",manage,2),new LinearLayout.LayoutParams(-1,0,1));
         }else{
             String label="NG画像（画像NG）"+(ruleCount>=0?"　"+ruleCount+"件":"");
-            column.addView(row(label,manage),new LinearLayout.LayoutParams(-1,-1));
+            column.addView(row(label,manage,0),new LinearLayout.LayoutParams(-1,-1));
         }
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(area.width(),area.height());
         lp.leftMargin=area.left;lp.topMargin=area.top;

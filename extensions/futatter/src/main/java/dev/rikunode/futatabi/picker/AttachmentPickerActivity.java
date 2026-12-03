@@ -41,8 +41,11 @@ public final class AttachmentPickerActivity extends Activity {
     private String bucket;
 
     public static boolean eligible(String action,String type,boolean multiple,String[] filters){
-        if(!Intent.ACTION_OPEN_DOCUMENT.equals(action)||!"*/*".equals(type)||multiple||
-                filters==null||filters.length==0)return false;
+        if(!Intent.ACTION_OPEN_DOCUMENT.equals(action)||!"*/*".equals(type))return false;
+        // Futatter 3.1.1 Kakikomi apuko uses any + allowMultiple.
+        // Backup import uses any + single; preserve its original picker.
+        if(filters==null||filters.length==0)return multiple;
+        if(multiple)return false;
         boolean image=false,video=false;
         for(String t:filters){
             if(!ALLOWED.contains(t))return false;
@@ -139,7 +142,8 @@ public final class AttachmentPickerActivity extends Activity {
         empty.setText("読み込み中…");
         worker.execute(()->{
             List<Item> list=new ArrayList<>();Map<String,Item> groups=new LinkedHashMap<>();
-            Set<String> allowed=new LinkedHashSet<>(Arrays.asList(original.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)));
+            String[] filters=original.getStringArrayExtra(Intent.EXTRA_MIME_TYPES);
+            Set<String> allowed=new LinkedHashSet<>(Arrays.asList(filters==null||filters.length==0?TYPES:filters));
             allowed.retainAll(Arrays.asList(TYPES));String[] args=allowed.toArray(new String[0]);
             String marks=String.join(",",Collections.nCopies(args.length,"?"));
             try(Cursor c=getContentResolver().query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,

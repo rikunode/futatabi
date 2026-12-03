@@ -8,6 +8,8 @@ public final class AttachmentPickerContractTest {
         check(true,OPEN,"*/*",false,"image/jpeg","image/png","image/webp","image/gif","video/mp4","video/webm");
         check(true,OPEN,"*/*",false,"image/jpeg","video/mp4");
         check(false,OPEN,"*/*",true,"image/jpeg","video/mp4");
+        check(true,OPEN,"*/*",true);
+        check(true,OPEN,"*/*",true,(String[])null);
         check(false,OPEN,"*/*",false);
         check(false,OPEN,"*/*",false,(String[])null);
         check(false,OPEN,"*/*",false,"application/json");
@@ -17,6 +19,6 @@ public final class AttachmentPickerContractTest {
         check(false,"android.intent.action.OPEN_DOCUMENT_TREE","*/*",false,"image/jpeg","video/mp4");
         check(false,"android.intent.action.CREATE_DOCUMENT","*/*",false,"image/jpeg","video/mp4");
         check(false,OPEN,"image/*",false,"image/jpeg","video/mp4");
-        System.out.println("PASS 12 launch scope cases");
+        System.out.println("PASS 14 launch scope cases");
     }
 }

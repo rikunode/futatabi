@@ -129,6 +129,7 @@ private val brandingTitleResources = rawResourcePatch {
         // Image NG is applied only if its independently selected native resource was staged.
         // This runs after the existing full-hash and branding checks, before the NG finalizer.
         if (get(ImageNgAot.nativePath, copy = false).isFile) ImageNgAot.applyVerifiedBranding(bytes)
+        if (get(SettingsSearchAot.indexPath, copy = false).isFile) SettingsSearchAot.applyVerified(bytes)
         val stamp = Files.getLastModifiedTime(lib.toPath())
         lib.writeBytes(bytes)
         if (Files.getLastModifiedTime(lib.toPath()) == stamp)

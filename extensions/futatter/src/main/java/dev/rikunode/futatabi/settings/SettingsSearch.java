@@ -4,7 +4,10 @@ import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
@@ -95,9 +98,9 @@ final class SettingsSearch implements AutoCloseable {
         FlutterSemantics.Node first=row(nodes,"デザイン",true),back=null;
         for(FlutterSemantics.Node n:nodes)if(n.label.equals("戻る")&&n.bounds.top>=0&&n.bounds.bottom<=dp(150))back=n;
         if(first==null||back==null)return null;
-        int top=back.bounds.bottom+dp(2),bottom=first.bounds.top-dp(2);
-        if(bottom-top<dp(45)||bottom-top>dp(100))return null;
-        return new Rect(first.bounds.left+dp(8),top,first.bounds.right-dp(8),bottom);
+        int top=back.bounds.bottom,bottom=first.bounds.top;
+        if(bottom-top<dp(49)||bottom-top>dp(104))return null;
+        return new Rect(first.bounds.left,top,first.bounds.right,bottom);
     }
     private final Runnable tick=new Runnable(){@Override public void run(){
         if(closed)return;
@@ -119,18 +122,24 @@ final class SettingsSearch implements AutoCloseable {
         FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(r.width(),r.height());
         p.leftMargin=r.left;p.topMargin=r.top;return p;
     }
-    private GradientDrawable rounded(){
-        GradientDrawable d=new GradientDrawable();d.setColor(bg());d.setCornerRadius(dp(12));d.setStroke(dp(1),dark()?0xff56606f:0xffaaaaaa);return d;
+    private LayerDrawable searchRowBackground(){
+        // Leave the actual Flutter settings surface visible. Only draw the list separator.
+        LayerDrawable d=new LayerDrawable(new android.graphics.drawable.Drawable[]{
+                new ColorDrawable(Color.TRANSPARENT),new ColorDrawable(dark()?0xff43474e:0xffc3c7cf)});
+        d.setLayerHeight(1,dp(1));d.setLayerGravity(1,Gravity.BOTTOM|Gravity.FILL_HORIZONTAL);
+        return d;
     }
     private void show(Rect r){
         area=new Rect(r);
         LinearLayout line=new LinearLayout(activity);line.setOrientation(LinearLayout.HORIZONTAL);
-        line.setGravity(Gravity.CENTER_VERTICAL);line.setBackground(rounded());
-        EditText e=new EditText(activity);e.setSingleLine(true);e.setTextColor(fg());e.setHintTextColor(dark()?0xffb4bdca:0xff606060);
-        e.setHint("設定を検索");e.setTextSize(16);e.setPadding(dp(12),0,dp(8),0);
+        line.setGravity(Gravity.CENTER_VERTICAL);line.setBackground(searchRowBackground());
+        line.setElevation(0);line.setPadding(dp(16),0,dp(8),0);
+        EditText e=new EditText(activity);e.setSingleLine(true);e.setTextColor(dark()?0xffe1e2e8:0xff191c20);e.setHintTextColor(dark()?0xffc3c7ce:0xff43474e);
+        try{e.setTypeface(Typeface.createFromAsset(activity.getAssets(),"flutter_assets/assets/fonts/Noto_Sans_JP/NotoSansJP-Regular.otf"));}catch(RuntimeException ignored){}
+        e.setHint("設定を検索");e.setTextSize(16);e.setPadding(0,0,dp(8),0);
         e.setBackgroundColor(Color.TRANSPARENT);e.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         line.addView(e,new LinearLayout.LayoutParams(0,-1,1));
-        TextView clear=new TextView(activity);clear.setText("×");clear.setTextSize(22);clear.setGravity(Gravity.CENTER);clear.setTextColor(fg());clear.setContentDescription("検索をクリア");
+        TextView clear=new TextView(activity);clear.setText("×");clear.setTextSize(22);clear.setGravity(Gravity.CENTER);clear.setTextColor(dark()?0xffc3c7ce:0xff43474e);clear.setContentDescription("検索をクリア");
         clear.setOnClickListener(v->{e.setText("");e.clearFocus();hideKeyboard();});
         line.addView(clear,new LinearLayout.LayoutParams(dp(44),-1));
         root.addView(line,params(r));bar=line;input=e;

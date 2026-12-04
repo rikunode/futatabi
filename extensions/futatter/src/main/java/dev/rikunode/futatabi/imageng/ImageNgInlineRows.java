@@ -118,15 +118,7 @@ final class ImageNgInlineRows {
         }catch(Exception|LinkageError ignored){}
         hide();return 0;
     }
-    private boolean dark(){
-        try{
-            long mode=activity.getSharedPreferences("FlutterSharedPreferences",Context.MODE_PRIVATE).getLong("flutter.themeMode",1L);
-            if(mode==1)return true;
-            if(mode==0)return false;
-        }catch(RuntimeException ignored){}
-        return (activity.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-    }
-    // Material-style 24dp monochrome glyphs. Draw in the row's text color,
+    // Material-style 24dp monochrome glyphs. Draw in the stock secondary icon color,
     // without adding a separate focus target or altering the click handler.
     private static final class MenuIcon extends Drawable {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -172,19 +164,19 @@ final class ImageNgInlineRows {
     private TextView row(String label,Runnable click,int icon){
         TextView v=new TextView(activity);
         v.setText(label);v.setTextSize(TypedValue.COMPLEX_UNIT_SP,16);
-        v.setTextColor(dark()?0xffeeeeee:0xff202124);
+        ImageNgStyle style=new ImageNgStyle(activity);
+        style.text(v,16,style.foreground,true);
+        v.setIncludeFontPadding(false);
         v.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
         v.setPadding(dp(16),0,dp(16),0);
         if(icon!=0){
-            Drawable d=new MenuIcon(icon==2,v.getCurrentTextColor());
+            Drawable d=new MenuIcon(icon==2,style.secondary);
             d.setBounds(0,0,dp(24),dp(24));
             v.setCompoundDrawablesRelative(d,null,null,null);
             v.setCompoundDrawablePadding(dp(16));
         }
         v.setClickable(true);v.setFocusable(true);
-        TypedValue value=new TypedValue();
-        if(activity.getTheme().resolveAttribute(android.R.attr.selectableItemBackground,value,true))
-            v.setBackgroundResource(value.resourceId);
+        v.setBackground(style.ripple());
         v.setOnClickListener(x->{hide();click.run();});
         return v;
     }

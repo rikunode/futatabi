@@ -3,6 +3,7 @@ package dev.rikunode.futatabi.imageng;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.os.Build;
 import android.graphics.Color;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
@@ -19,8 +20,6 @@ import dev.rikunode.futatabi.ui.FlutterSemantics;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -29,10 +28,12 @@ import java.util.Map;
  * recognized, adjacent, visible stock rows are anchors. No input dispatch to
  * stock actions and no system accessibility setting changes.
  */
-final class ImageNgInlineRows {
+public final class ImageNgInlineRows {
+    private static ImageNgInlineRows active;
     private final Activity activity;
     private final FrameLayout root;
-    private Object provider;
+    private FrameLayout host;
+    private int ruleCount=-1;
     private final FlutterSemantics semantics;
     private LinearLayout rows;
     private Rect current;
@@ -42,13 +43,32 @@ final class ImageNgInlineRows {
         activity=a;this.register=register;this.manage=manage;
         root=a.findViewById(android.R.id.content);
         semantics=new FlutterSemantics(a,root);
+        new ImageNgStyle(a); // load bundled typefaces before the first menu
+        active=this;
+        if(root!=null)root.getViewTreeObserver().addOnWindowFocusChangeListener(focus);
     }
-    private static Object field(Object o,String name)throws Exception{
-        Field f=o.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(o);
+    private final android.view.ViewTreeObserver.OnWindowFocusChangeListener focus=hasFocus->{
+        if(!hasFocus)hide();else refresh();
+    };
+    /** Stock semantics callback, after Flutter has committed its route/geometry. */
+    public static void semanticsUpdated(Object provider){
+        ImageNgInlineRows s=active;
+        if(s!=null&&s.semantics.provider()==provider)s.refresh();
     }
-    private void release(){semantics.close();provider=null;}
-    private boolean ready()throws Exception{
-        boolean ready=semantics.ready();provider=semantics.provider();return ready;
+    public static void backStart(Activity a){
+        ImageNgInlineRows s=active;if(s!=null&&s.activity==a)s.hide();
+    }
+    /** Only acquire/reacquire the semantics lease; no periodic row appearance polling. */
+    void bind(int count){
+        boolean changed=count!=ruleCount;ruleCount=count;
+        try{
+            Object prev=semantics.provider();
+            if(!semantics.ready()){hide();host=null;return;}
+            View v=semantics.hostView();
+            if(!(v instanceof FrameLayout)){hide();host=null;return;}
+            if(host!=v||prev!=semantics.provider()){hide();host=(FrameLayout)v;refresh();}
+            else if(changed&&kind==2)refresh();
+        }catch(Exception|LinkageError ignored){hide();host=null;}
     }
     private static final String[] ANCHORS={"スレッドを非表示","NGタイトルに追加","履歴から削除","タブに追加",
         "NGタイトル","NGワード","NGID・IP","NGの設定"};
@@ -58,36 +78,14 @@ final class ImageNgInlineRows {
         for(String a:ANCHORS)if(s.equals(a)||s.startsWith(a+"\n")||s.startsWith(a+", "))return a;
         return null;
     }
-    private static boolean visible(Object n,Object root)throws Exception{
-        for(int i=0;n!=null&&i<64;i++){
-            // Flutter SemanticsFlag.isHidden = 8192. Inspect all ancestors.
-            if((((Number)field(n,"c")).intValue()&8192)!=0)return false;
-            if(n==root)return true;
-            n=field(n,"R");
-        }
-        return false;
-    }
     private Map<String,Rect> anchors()throws Exception{
         Map<String,Rect> out=new HashMap<>();
-        Object map=field(provider,"g");
-        if(!(map instanceof Map))return out;
-        Map<?,?> nodes=(Map<?,?>)map;
-        Object tree=nodes.get(0);
-        if(tree==null||nodes.size()>8192)return out;
-        View view=(View)field(provider,"a");
-        int[] pos=new int[2];view.getLocationOnScreen(pos);
-        Rect screen=new Rect();root.getGlobalVisibleRect(screen);
-        int[] rootPos=new int[2];root.getLocationOnScreen(rootPos);
         java.util.HashSet<String> duplicates=new java.util.HashSet<>();
-        for(Object n:nodes.values()){
-            String a=anchor(field(n,"p"));
-            if(a==null||!visible(n,tree))continue;
-            Rect raw=(Rect)field(n,"b0");
-            if(raw==null||raw.isEmpty())continue;
-            Rect r=new Rect(raw);r.offset(pos[0],pos[1]);
-            if(!Rect.intersects(screen,r))continue;
+        for(FlutterSemantics.Node node:semantics.snapshotActiveRoute()){
+            String a=anchor(node.label);
+            if(a==null)continue;
             if(out.containsKey(a)){duplicates.add(a);continue;}
-            r.offset(-rootPos[0],-rootPos[1]);out.put(a,r);
+            out.put(a,node.bounds);
         }
         for(String a:duplicates)out.remove(a);
         return out;
@@ -102,12 +100,11 @@ final class ImageNgInlineRows {
         return r.left>=0&&r.top>=0&&r.right<=root.getWidth()&&r.bottom<=root.getHeight()?r:null;
     }
     /** 1: menu; 2: settings; 0: neither. Main thread only. */
-    int update(int ruleCount){
-        if(root==null||!root.isAttachedToWindow()||!activity.hasWindowFocus()){
+    private int refresh(){
+        if(root==null||host==null||!host.isAttachedToWindow()||!activity.hasWindowFocus()){
             hide();return 0;
         }
         try{
-            if(!ready()){hide();return 0;}
             Map<String,Rect> a=anchors();
             Rect menu=a.containsKey("スレッドを非表示")&&a.containsKey("タブに追加")?
                 gap(a.get("NGタイトルに追加"),a.get("履歴から削除"),76,true):null;
@@ -162,10 +159,27 @@ final class ImageNgInlineRows {
         @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
     }
     private TextView row(String label,Runnable click,int icon){
-        TextView v=new TextView(activity);
+        Context context=activity;
+        if(icon!=0&&Build.VERSION.SDK_INT>=31){
+            // Flutter uses its own bundled font weight. Android TextView applies
+            // the system fontWeightAdjustment on top (e.g. +300 on POCO).
+            // Override only this view's resource context, never system settings.
+            Configuration c=new Configuration(activity.getResources().getConfiguration());
+            c.fontWeightAdjustment=0;
+            context=activity.createConfigurationContext(c);
+        }
+        TextView v=new TextView(context);
         v.setText(label);v.setTextSize(TypedValue.COMPLEX_UNIT_SP,16);
         ImageNgStyle style=new ImageNgStyle(activity);
         style.text(v,16,style.foreground,true);
+        if(icon!=0){
+            // Flutter bodyLarge: 16 logical px, bundled Bold, 0.5 logical px tracking.
+            // Match Flutter tracking without synthetic Android bold.
+            v.setTypeface(v.getTypeface(),android.graphics.Typeface.NORMAL);
+            v.getPaint().setFakeBoldText(false);
+            v.setLetterSpacing(0.5f/16f);
+            v.setTextScaleX(1f);
+        }
         v.setIncludeFontPadding(false);
         v.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
         v.setPadding(dp(16),0,dp(16),0);
@@ -194,11 +208,17 @@ final class ImageNgInlineRows {
         }
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(area.width(),area.height());
         lp.leftMargin=area.left;lp.topMargin=area.top;
-        root.addView(column,lp);rows=column;current=new Rect(area);kind=type;count=ruleCount;
+        int[] h=new int[2],r=new int[2];host.getLocationOnScreen(h);root.getLocationOnScreen(r);
+        lp.leftMargin+=r[0]-h[0];lp.topMargin+=r[1]-h[1];
+        host.addView(column,lp);rows=column;current=new Rect(area);kind=type;count=ruleCount;
     }
     void hide(){
-        if(rows!=null){root.removeView(rows);rows=null;}
+        if(rows!=null){if(rows.getParent() instanceof ViewGroup)((ViewGroup)rows.getParent()).removeView(rows);rows=null;}
         current=null;kind=0;
     }
-    void close(){hide();release();}
+    void close(){
+        if(active==this)active=null;
+        if(root!=null&&root.getViewTreeObserver().isAlive())root.getViewTreeObserver().removeOnWindowFocusChangeListener(focus);
+        hide();semantics.close();host=null;
+    }
 }

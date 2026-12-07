@@ -72,7 +72,7 @@ final class ImageNgRuntimeController implements Application.ActivityLifecycleCal
             int count=-1;
             try{count=ImageNgStore.open(app).list().size();}catch(Exception ignored){}
             final int value=count;
-            main.post(()->ruleCount=value);
+            main.post(()->{ruleCount=value;if(inlineRows!=null)inlineRows.bind(ruleCount);});
         });
     }
     private void registerCurrent(){
@@ -102,7 +102,7 @@ final class ImageNgRuntimeController implements Application.ActivityLifecycleCal
             if(lastNetworkMode!=-1){generation++;variant=2;ignoreThrough=lastObservation;keys.clear();board=null;clear();dirty=true;}
             lastNetworkMode=networkMode;
         }
-        if(inlineRows!=null)inlineRows.update(ruleCount);
+        if(inlineRows!=null)inlineRows.bind(ruleCount);
         long now=SystemClock.uptimeMillis();
         if(now<nextScan)return;
         nextScan=now+2000;
